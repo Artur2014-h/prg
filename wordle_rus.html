@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wordle — Русские слова</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#121213;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+h1{font-size:2.4rem;margin-bottom:.3rem;letter-spacing:2px}
+.subtitle{font-size:.85rem;color:#818384;margin-bottom:1.2rem}
+#board{display:grid;grid-template-rows:repeat(6,1fr);gap:5px;margin-bottom:1.5rem}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tile{width:58px;height:58px;border:2px solid #3a3a3c;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;text-transform:uppercase;transition:all .3s ease;user-select:none}
+.tile.filled{border-color:#565758;animation:pop .1s ease-in-out}
+.tile.correct{background:#538d4e;border-color:#538d4e}
+.tile.present{background:#b59f3b;border-color:#b59f3b}
+.tile.absent{background:#8b0000;border-color:#8b0000}
+.tile.flip{animation:flip .3s ease-in-out}
+@keyframes pop{50%{transform:scale(1.12)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes bounce{0%,20%{transform:translateY(0)}40%{transform:translateY(-20px)}50%{transform:translateY(5px)}60%{transform:translateY(-8px)}80%{transform:translateY(2px)}100%{transform:translateY(0)}}
+.tile.bounce{animation:bounce .6s ease}
+#keyboard{display:flex;flex-direction:column;align-items:center;gap:5px}
+.kb-row{display:flex;gap:4px}
+.kb-row:nth-child(2){margin-left:30px}
+.kb-row:nth-child(3){margin-left:55px}
+.key{padding:0;font-size:1rem;font-weight:700;border:none;border-radius:4px;cursor:pointer;background:#818384;color:#fff;min-width:36px;height:48px;display:flex;align-items:center;justify-content:center;text-transform:uppercase;transition:background .2s;user-select:none}
+.key:hover{background:#999}
+.key.wide{min-width:64px;font-size:.8rem}
+.key.correct{background:#538d4e}
+.key.present{background:#b59f3b}
+.key.absent{background:#3a3a3c}
+#message{text-align:center;margin-top:1rem;font-size:1.1rem;min-height:1.6rem;color:#d8b432}
+#restart{margin-top:.8rem;padding:10px 28px;font-size:1rem;font-weight:700;border:none;border-radius:6px;cursor:pointer;background:#538d4e;color:#fff;display:none}
+#restart:hover{background:#6aad5e}
+#word-reveal{margin-top:.5rem;font-size:.95rem;color:#aaa;min-height:1.3rem}
+</style>
+</head>
+<body>
+<h1>WORDLE</h1>
+<div class="subtitle">Угадайте русское слово из 5 букв</div>
+<div id="board"></div>
+<div id="message"></div>
+<div id="word-reveal"></div>
+<button id="restart" onclick="init()">Играть снова</button>
+
+<script>
+const WORDS = [
+  "АРБУЗ","ВЕТЕР","ГОРОД","ДЕРЕВО","ЕЖЕВИКА","ЖИЗНЬ","ЗЕМЛЯ","ЙОГУРТ","КАРТА","ЛЕСОПАРК",
+  "МАШИНА","НОМЕР","ОКНО","ПЕСНЯ","РОМАШКА","СОЛНЦЕ","ТЕЛЕФОН","УЛИЦА","ВЕТЕР","ФОНАРЬ",
+  "ХЛЕБ","ЦВЕТОК","ЧАЙНИК","ШКОЛА","ЩЕПКА","ЭКРАН","ЮМОР","ЯГОДА","ЯБЛОКО","АДРЕС",
+  "БИБЛИОТЕКА","ВАГОН","ГАРАЖ","ДВЕРЬ","ЕГЕРЬ","ЖАРА","ЗАКАТ","ЗОНТ","ИСКРА","КАРАНДАШ",
+  "ЛАМПА","МЕТРО","НАРЯД","ОБЛАКО","ПАРАТ", "ПИЦЦА","РАКЕТА","САЛАТ","ТАНЕЦ","УЧЕБНИК",
+  "ФАЙЛ","ХОЛОДИЛЬНИК","ЦЕЛЬ","ШАГ","ЩЕЛЬ","ЭКЗАМЕН","ЮБИЛЕЙ","ЯРЛЫК","АВТОБУС","БАБОЧКА",
+  "ВЕРБЛЮД","ГРИБ","ДЫНЯ","ЁЛКА","ЖИРАФ","ЗОНТИК","КАКТУС","ЛЕВ","МОНЕТ","НАРТАН",
+  "ОГУРЕЦ","ПАНДА","РОБОТ","САХАР","ТЕАТР","УТКА","ФЛАГ","ХОР","ЦАПЛЯ","ШЕРСТЬ",
+  "ЩЕНОК","ЭКРАН","ЮМОР","ЯСТРБ","АЛГОРИТМ","БАРСУК","ВИНОГРАД","ГЕРОЙ","ДИПЛОМ","ЖУРНАЛ",
+  "ЗАМОК","ИГРУШКА","КАНАЛ","ЛОПАТА","МОРЕ","НОЖНИЦЫ","ОРЕХ","ПЛАКАТ","РАДУГА","САМОЛЁТ"
+];
+
+// Deduplicate and pick only 5-letter words
+const FIVE = [...new Set(WORDS.filter(w => w.length === 5))];
+let answer, grid, row, col, gameOver, flips;
+
+function init() {
+  answer = FIVE[Math.floor(Math.random() * FIVE.length)];
+  grid = Array.from({length:6}, () => Array(5).fill(""));
+  row = 0; col = 0; gameOver = false; flips = 0;
+  document.getElementById("message").textContent = "";
+  document.getElementById("word-reveal").textContent = "";
+  document.getElementById("restart").style.display = "none";
+  buildBoard();
+}
+
+function buildBoard() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  for (let r = 0; r < 6; r++) {
+    const rd = document.createElement("div");
+    rd.className = "row";
+    for (let c = 0; c < 5; c++) {
+      const t = document.createElement("div");
+      t.className = "tile";
+      t.id = `t${r}${c}`;
+      rd.appendChild(t);
+    }
+    board.appendChild(rd);
+  }
+}
+
+function handleKey(ch) {
+  if (gameOver || row >= 6) return;
+  if (col >= 5) return;
+  grid[row][col] = ch;
+  const t = document.getElementById(`t${row}${col}`);
+  t.textContent = ch;
+  t.classList.add("filled");
+  col++;
+}
+
+function backspace() {
+  if (gameOver || col <= 0) return;
+  col--;
+  grid[row][col] = "";
+  const t = document.getElementById(`t${row}${col}`);
+  t.textContent = "";
+  t.classList.remove("filled");
+}
+
+function submit() {
+  if (gameOver || col < 5) {
+    return;
+  }
+  const guess = grid[row].join("");
+  const result = evaluate(guess, answer);
+  animateRow(row, guess, result, () => {
+    if (guess === answer) {
+      gameOver = true;
+      bounceWin();
+      document.getElementById("message").textContent = "🎉 Поздравляем!";
+      document.getElementById("restart").style.display = "inline-block";
+      return;
+    }
+    if (row >= 5) {
+      gameOver = true;
+      document.getElementById("message").textContent = "Попробуйте снова";
+      document.getElementById("word-reveal").textContent = `Слово: ${answer}`;
+      document.getElementById("restart").style.display = "inline-block";
+      return;
+    }
+    row++; col = 0;
+  });
+}
+
+function evaluate(guess, answer) {
+  const res = Array(5).fill("absent");
+  const aArr = answer.split("");
+  const gArr = guess.split("");
+  // greens first
+  for (let i = 0; i < 5; i++) {
+    if (gArr[i] === aArr[i]) { res[i] = "correct"; aArr[i] = null; gArr[i] = null; }
+  }
+  // yellows
+  for (let i = 0; i < 5; i++) {
+    if (gArr[i] === null) continue;
+    const idx = aArr.indexOf(gArr[i]);
+    if (idx !== -1) { res[i] = "present"; aArr[idx] = null; }
+  }
+  return res;
+}
+
+function animateRow(r, guess, result, cb) {
+  const delay = 300;
+  for (let i = 0; i < 5; i++) {
+    const t = document.getElementById(`t${r}${i}`);
+    setTimeout(() => {
+      t.classList.add("flip");
+      setTimeout(() => {
+        t.classList.remove("flip");
+        t.classList.add(result[i]);
+        if (i === 4) setTimeout(cb, 350);
+      }, 300);
+    }, i * delay);
+  }
+}
+
+function bounceWin() {
+  for (let c = 0; c < 5; c++) {
+    setTimeout(() => {
+      document.getElementById(`t${row}${c}`).classList.add("bounce");
+    }, c * 100);
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (gameOver) return;
+  if (e.key === "Enter") submit();
+  else if (e.key === "Backspace") backspace();
+  else {
+    const map = "йцукенгшщзхъфывапролджэячсмитьбю";
+    const ch = map.includes(e.key.toLowerCase()) ? e.key.toLowerCase() : null;
+    if (ch) handleKey(ch.toUpperCase());
+  }
+});
+
+init();
+</script>
+</body>
+</html>
